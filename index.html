@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compose ton XV — un joueur par nation</title>
+<style>
+  :root{
+    --pitch-dark:#0b6b3a;
+    --pitch-light:#0f7f45;
+    --line:#e8f5ec;
+    --ink:#0d2b1c;
+    --card:#ffffff;
+    --card-border:#d8e6dc;
+    --accent:#ffb703;
+    --accent-dark:#e09400;
+    --muted:#5b6b60;
+    --danger:#c0392b;
+    --radius:14px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:#f2f7f3;
+    color:var(--ink);
+    padding-bottom:60px;
+  }
+  header{
+    background:linear-gradient(135deg,#0b6b3a,#0f7f45 55%,#0a5c32);
+    color:#fff;
+    padding:28px 20px 34px;
+    text-align:center;
+    box-shadow:0 4px 14px rgba(0,0,0,0.15);
+  }
+  header h1{
+    margin:0 0 6px;
+    font-size:clamp(22px,4vw,32px);
+  }
+  header p{
+    margin:0;
+    opacity:0.9;
+    font-size:15px;
+    max-width:640px;
+    margin:0 auto;
+  }
+  main{
+    max-width:1180px;
+    margin:26px auto;
+    padding:0 16px;
+    display:grid;
+    grid-template-columns:1fr 320px;
+    gap:22px;
+    align-items:start;
+  }
+  @media (max-width:880px){
+    main{grid-template-columns:1fr;}
+  }
+  .pitch-panel{
+    background:
+      repeating-linear-gradient(
+        90deg,
+        var(--pitch-dark) 0,
+        var(--pitch-dark) 40px,
+        var(--pitch-light) 40px,
+        var(--pitch-light) 80px
+      );
+    border-radius:var(--radius);
+    padding:22px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.12);
+    position:relative;
+  }
+  .group-title{
+    color:#fff;
+    font-weight:700;
+    font-size:14px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    margin:6px 4px 12px;
+    text-shadow:0 1px 2px rgba(0,0,0,0.3);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .group-title:not(:first-child){margin-top:24px;}
+  .slots-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+    gap:12px;
+  }
+  .slot-card{
+    background:var(--card);
+    border:2px solid var(--card-border);
+    border-radius:12px;
+    padding:10px;
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+    position:relative;
+    min-height:96px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .slot-card:hover{
+    transform:translateY(-2px);
+    box-shadow:0 6px 14px rgba(0,0,0,0.18);
+    border-color:var(--accent);
+  }
+  .slot-card.filled{
+    border-color:#2f9e57;
+    background:#f4fbf6;
+  }
+  .slot-top{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .slot-num{
+    width:26px;height:26px;
+    border-radius:50%;
+    background:var(--pitch-dark);
+    color:#fff;
+    font-weight:700;
+    font-size:13px;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .slot-card.filled .slot-num{background:#2f9e57;}
+  .slot-label{
+    font-size:12px;
+    color:var(--muted);
+    font-weight:600;
+    line-height:1.2;
+  }
+  .slot-body{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    font-size:13px;
+    color:#8a9a90;
+    font-style:italic;
+  }
+  .slot-card.filled .slot-body{
+    flex-direction:column;
+    align-items:flex-start;
+    text-align:left;
+    font-style:normal;
+    color:var(--ink);
+    gap:2px;
+  }
+  .player-flag{font-size:20px;line-height:1;}
+  .player-name{font-weight:700;font-size:13.5px;}
+  .player-club{font-size:11px;color:var(--muted);}
+  .remove-btn{
+    position:absolute;
+    top:6px;right:6px;
+    width:20px;height:20px;
+    border-radius:50%;
+    border:none;
+    background:rgba(192,57,43,0.1);
+    color:var(--danger);
+    font-size:12px;
+    line-height:1;
+    cursor:pointer;
+    display:none;
+    align-items:center;
+    justify-content:center;
+  }
+  .slot-card.filled .remove-btn{display:flex;}
+  .remove-btn:hover{background:rgba(192,57,43,0.2);}
+
+  aside.side-panel{
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.1);
+    position:sticky;
+    top:16px;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .legend-toggle{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--ink);
+    background:#fff8e6;
+    border:1px solid #f3e0a8;
+    border-radius:10px;
+    padding:9px 10px;
+    cursor:pointer;
+  }
+  .legend-toggle input{
+    width:16px;height:16px;
+    accent-color:var(--accent-dark);
+    cursor:pointer;
+  }
+  .progress{
+    font-weight:700;
+    font-size:16px;
+  }
+  .progress-bar{
+    height:8px;
+    background:#e8ede9;
+    border-radius:4px;
+    overflow:hidden;
+    margin-top:6px;
+  }
+  .progress-bar-fill{
+    height:100%;
+    background:linear-gradient(90deg,#2f9e57,#ffb703);
+    width:0%;
+    transition:width .2s ease;
+  }
+  .nations-used h3{
+    margin:0 0 8px;
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    color:var(--muted);
+  }
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    min-height:20px;
+  }
+  .chip{
+    background:#eef6f0;
+    border:1px solid #d3e8d9;
+    border-radius:999px;
+    padding:4px 10px;
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .chip.empty{color:var(--muted);font-style:italic;border:none;background:none;padding:0;}
+  .actions{display:flex;flex-direction:column;gap:8px;}
+  button{
+    font-family:inherit;
+  }
+  .btn{
+    border:none;
+    border-radius:10px;
+    padding:10px 14px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    transition:filter .12s ease;
+  }
+  .btn:hover{filter:brightness(0.95);}
+  .btn-primary{background:var(--accent);color:#3a2600;}
+  .btn-secondary{background:#eef1ee;color:var(--ink);}
+  .btn-danger{background:#fbe9e7;color:var(--danger);}
+  .btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  details.add-player{
+    border-top:1px solid var(--card-border);
+    padding-top:12px;
+  }
+  details.add-player summary{
+    cursor:pointer;
+    font-weight:700;
+    font-size:13.5px;
+    color:var(--pitch-dark);
+    list-style:none;
+  }
+  details.add-player summary::-webkit-details-marker{display:none;}
+  #customForm{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin-top:10px;
+  }
+  #customForm label{
+    font-size:12px;
+    font-weight:600;
+    color:var(--muted);
+    display:block;
+    margin-bottom:3px;
+  }
+  #customForm input, #customForm select{
+    width:100%;
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid var(--card-border);
+    font-size:13px;
+    font-family:inherit;
+  }
+
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(10,25,15,0.55);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    z-index:50;
+  }
+  .overlay.hidden{display:none;}
+  .picker-modal{
+    background:#fff;
+    border-radius:var(--radius);
+    width:100%;
+    max-width:480px;
+    max-height:80vh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    box-shadow:0 20px 50px rgba(0,0,0,0.3);
+  }
+  .picker-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:16px 18px 8px;
+  }
+  .picker-header h3{margin:0;font-size:17px;}
+  #pickerClose{
+    background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);
+    width:30px;height:30px;border-radius:50%;
+  }
+  #pickerClose:hover{background:#f2f2f2;}
+  #pickerSearch{
+    margin:0 18px 10px;
+    padding:9px 12px;
+    border-radius:8px;
+    border:1px solid var(--card-border);
+    font-size:14px;
+  }
+  .picker-list{
+    overflow-y:auto;
+    padding:0 10px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .picker-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 10px;
+    border-radius:10px;
+    cursor:pointer;
+    border:1px solid transparent;
+  }
+  .picker-item:hover{background:#f4fbf6;border-color:#d3e8d9;}
+  .picker-item.disabled{
+    opacity:0.4;
+    cursor:not-allowed;
+  }
+  .picker-item.disabled:hover{background:none;border-color:transparent;}
+  .picker-item.selected{background:#eaf7ee;border-color:#2f9e57;}
+  .picker-flag{font-size:22px;}
+  .picker-info{flex:1;}
+  .picker-name{font-weight:700;font-size:13.5px;}
+  .picker-meta{font-size:11.5px;color:var(--muted);}
+  .picker-tag{
+    font-size:10.5px;
+    background:#fbe9e7;
+    color:var(--danger);
+    padding:2px 6px;
+    border-radius:6px;
+    white-space:nowrap;
+  }
+  .picker-tag.legend{
+    background:#fff3cd;
+    color:#8a6100;
+  }
+  .picker-empty{
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+    padding:20px;
+  }
+  footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    margin-top:30px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏉 Compose ton XV de rugby</h1>
+  <p>Choisis un joueur pour chacun des 15 postes — règle du jeu : une seule nationalité par équipe. Clique sur un poste pour ouvrir la liste des joueurs disponibles.</p>
+</header>
+
+<main>
+  <section class="pitch-panel">
+    <div class="group-title">🔵 Avants (1 – 8)</div>
+    <div class="slots-grid forwards" id="forwardsGrid"></div>
+
+    <div class="group-title">🟠 Arrières (9 – 15)</div>
+    <div class="slots-grid backs" id="backsGrid"></div>
+  </section>
+
+  <aside class="side-panel">
+    <label class="legend-toggle">
+      <input type="checkbox" id="legendToggle">
+      <span>⭐ Inclure les légendes (joueurs retraités)</span>
+    </label>
+
+    <div>
+      <div class="progress"><span id="count">0</span>/15 joueurs sélectionnés</div>
+      <div class="progress-bar"><div class="progress-bar-fill" id="progressFill"></div></div>
+    </div>
+
+    <div class="nations-used">
+      <h3>Nationalités utilisées</h3>
+      <div class="chips" id="nationChips"><span class="chip empty">Aucune pour l'instant</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="copyBtn">📋 Copier la composition</button>
+      <button class="btn btn-danger" id="resetBtn">🗑️ Réinitialiser l'équipe</button>
+    </div>
+
+    <details class="add-player">
+      <summary>+ Ajouter un joueur personnalisé</summary>
+      <form id="customForm">
+        <div>
+          <label for="cName">Nom du joueur</label>
+          <input id="cName" type="text" placeholder="Ex : Jean Dupont" required>
+        </div>
+        <div>
+          <label for="cNation">Nationalité</label>
+          <select id="cNation" required></select>
+        </div>
+        <div>
+          <label for="cPosition">Poste</label>
+          <select id="cPosition" required></select>
+        </div>
+        <div>
+          <label for="cClub">Club (optionnel)</label>
+          <input id="cClub" type="text" placeholder="Ex : Stade Toulousain">
+        </div>
+        <button type="submit" class="btn btn-secondary">Ajouter ce joueur</button>
+      </form>
+    </details>
+  </aside>
+</main>
+
+<footer>Données à titre indicatif — compose l'équipe de tes rêves, une nation à la fois.</footer>
+
+<div class="overlay hidden" id="pickerOverlay">
+  <div class="picker-modal">
+    <div class="picker-header">
+      <h3 id="pickerTitle">Choisir un joueur</h3>
+      <button id="pickerClose">✕</button>
+    </div>
+    <input id="pickerSearch" type="text" placeholder="Rechercher un nom ou une nation...">
+    <div class="picker-list" id="pickerList"></div>
+  </div>
+</div>
+
+<script src="players-data.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  const NATIONS = Object.assign({
+    "France":"🇫🇷", "Nouvelle-Zélande":"🇳🇿", "Afrique du Sud":"🇿🇦",
+    "Angleterre":"🇬🇧", "Irlande":"🇮🇪", "Pays de Galles":"🇬🇧",
+    "Écosse":"🇬🇧", "Italie":"🇮🇹", "Argentine":"🇦🇷", "Australie":"🇦🇺",
+    "Fidji":"🇫🇯", "Samoa":"🇼🇸", "Tonga":"🇹🇴", "Géorgie":"🇬🇪",
+    "Japon":"🇯🇵", "Roumanie":"🇷🇴", "États-Unis":"🇺🇸", "Canada":"🇨🇦",
+    "Portugal":"🇵🇹", "Uruguay":"🇺🇾", "Namibie":"🇳🇦", "Espagne":"🇪🇸",
+    "Chili":"🇨🇱"
+  }, window.NATIONS_EXTRA || {});
+
+  const POSITIONS = [
+    {num:1,  label:"Pilier gauche",            group:"forwards"},
+    {num:2,  label:"Talonneur",                group:"forwards"},
+    {num:3,  label:"Pilier droit",              group:"forwards"},
+    {num:4,  label:"Deuxième ligne",            group:"forwards"},
+    {num:5,  label:"Deuxième ligne",            group:"forwards"},
+    {num:6,  label:"3e ligne aile",             group:"forwards"},
+    {num:7,  label:"3e ligne aile",             group:"forwards"},
+    {num:8,  label:"3e ligne centre (n°8)",     group:"forwards"},
+    {num:9,  label:"Demi de mêlée",             group:"backs"},
+    {num:10, label:"Demi d'ouverture",          group:"backs"},
+    {num:11, label:"Ailier",                    group:"backs"},
+    {num:12, label:"Centre",                    group:"backs"},
+    {num:13, label:"Centre",                    group:"backs"},
+    {num:14, label:"Ailier",                    group:"backs"},
+    {num:15, label:"Arrière",                   group:"backs"}
+  ];
+
+  let idCounter = 1;
+  function P(name, nation, club, positions){
+    return {id:"p"+(idCounter++), name, nation, flag:NATIONS[nation]||"🏳️", club, positions, custom:false, legend:false};
+  }
+  function L(name, nation, positions){
+    return {id:"p"+(idCounter++), name, nation, flag:NATIONS[nation]||"🏳️", club:"Légende", positions, custom:false, legend:true};
+  }
+
+  const HAND_CURATED_PLAYERS = [
+    // Pilier gauche (1)
+    P("Joe Marler","Angleterre","Harlequins",[1]),
+    P("Michele Rizzo","Italie","Benetton Rugby",[1]),
+    P("Steven Kitshoff","Afrique du Sud","Ulster",[1]),
+    L("Os du Randt","Afrique du Sud",[1]),
+
+    // Pilier droit (3)
+    P("Uini Atonio","France","Stade Rochelais",[3]),
+    P("Ben Tameifuna","Tonga","Bordeaux Bègles",[3]),
+    P("Nepo Laulala","Nouvelle-Zélande","Chiefs",[3]),
+    P("Dan Cole","Angleterre","Leicester Tigers",[3]),
+    P("Michael Alaalatoa","Samoa","Leinster",[3]),
+    L("Census Johnston","Samoa",[3]),
+
+    // Talonneur (2)
+    P("Dane Coles","Nouvelle-Zélande","Hurricanes",[2]),
+    P("Malcolm Marx","Afrique du Sud","Sharks",[2]),
+    P("Ken Owens","Pays de Galles","Scarlets",[2]),
+    P("Shalva Mamukashvili","Géorgie","Montpellier",[2]),
+    P("Jaba Bregvadze","Géorgie","Stade Français",[2]),
+    L("Keith Wood","Irlande",[2]),
+    L("Bismarck du Plessis","Afrique du Sud",[2]),
+
+    // Deuxième ligne (4 & 5)
+    P("Franco Mostert","Afrique du Sud","Leicester Tigers",[4,5]),
+    P("Brodie Retallick","Nouvelle-Zélande","Chiefs",[4,5]),
+    P("Sam Whitelock","Nouvelle-Zélande","Crusaders",[4,5]),
+    P("Alun Wyn Jones","Pays de Galles","Ospreys",[4,5]),
+    L("Victor Matfield","Afrique du Sud",[4,5]),
+    L("Martin Johnson","Angleterre",[4,5]),
+    L("Paul O\'Connell","Irlande",[4,5]),
+    L("Fabien Pelous","France",[4,5]),
+    L("John Eales","Australie",[4,5]),
+
+    // 3e ligne aile (6 & 7)
+    P("Michael Hooper","Australie","Waratahs",[6,7]),
+    P("Pieter-Steph du Toit","Afrique du Sud","Stormers",[6,7]),
+    P("Sam Cane","Nouvelle-Zélande","Chiefs",[6,7]),
+    P("Pablo Matera","Argentine","Racing 92",[6,7]),
+    L("Richie McCaw","Nouvelle-Zélande",[6,7]),
+    L("David Pocock","Australie",[6,7]),
+    L("Schalk Burger","Afrique du Sud",[6,7]),
+    L("Sam Warburton","Pays de Galles",[6,7]),
+    L("Thierry Dusautoir","France",[6,7]),
+
+    // 3e ligne centre / n°8 (8)
+    P("Ardie Savea","Nouvelle-Zélande","Hurricanes",[8]),
+    P("Duane Vermeulen","Afrique du Sud","Ulster",[8]),
+    P("Jack Lam","Samoa","Bristol Bears",[8]),
+    L("Sergio Parisse","Italie",[8]),
+    L("Zinzan Brooke","Nouvelle-Zélande",[8]),
+    L("Imanol Harinordoquy","France",[8]),
+
+    // Demi de mêlée (9)
+    P("Aaron Smith","Nouvelle-Zélande","Highlanders",[9]),
+    P("Faf de Klerk","Afrique du Sud","Sharks",[9]),
+    P("Conor Murray","Irlande","Munster",[9]),
+    P("Ben Youngs","Angleterre","Leicester Tigers",[9]),
+    P("Nic White","Australie","Brumbies",[9]),
+    P("Gonzalo Bertranou","Argentine","Gloucester",[9]),
+    L("Gareth Edwards","Pays de Galles",[9]),
+    L("George Gregan","Australie",[9]),
+    L("Agustín Pichot","Argentine",[9]),
+    L("Fourie du Preez","Afrique du Sud",[9]),
+    L("Waisale Serevi","Fidji",[9]),
+
+    // Demi d'ouverture (10)
+    P("Richie Mo'unga","Nouvelle-Zélande","Chiefs",[10]),
+    P("Johnny Sexton","Irlande","Leinster",[10]),
+    P("Dan Biggar","Pays de Galles","RC Toulon",[10]),
+    P("Noah Lolesio","Australie","Brumbies",[10]),
+    L("Dan Carter","Nouvelle-Zélande",[10]),
+    L("Jonny Wilkinson","Angleterre",[10]),
+    L("Felipe Contepomi","Argentine",[10]),
+
+    // Ailiers (11 & 14)
+    P("Rieko Ioane","Nouvelle-Zélande","Blues",[11,14]),
+    P("Cheslin Kolbe","Afrique du Sud","RC Toulon",[11,14]),
+    P("James Lowe","Irlande","Leinster",[11,14]),
+    P("Jonny May","Angleterre","Gloucester",[11,14]),
+    L("Jonah Lomu","Nouvelle-Zélande",[11,14]),
+    L("Bryan Habana","Afrique du Sud",[11,14]),
+    L("Shane Williams","Pays de Galles",[11,14]),
+    L("David Campese","Australie",[11,14]),
+    L("Rupeni Caucaunibuca","Fidji",[11,14]),
+    L("Va\'aiga Tuigamala","Samoa",[11,14]),
+
+    // Centres (12 & 13)
+    P("Damian de Allende","Afrique du Sud","Munster",[12,13]),
+    P("George North","Pays de Galles","Ospreys",[12,13]),
+    P("Samu Kerevi","Australie","Reds",[12,13]),
+    L("Brian O\'Driscoll","Irlande",[12,13]),
+    L("Ma\'a Nonu","Nouvelle-Zélande",[12,13]),
+    L("Jaque Fourie","Afrique du Sud",[12,13]),
+    L("Brian Lima","Samoa",[12,13]),
+
+    // Arrière (15)
+    P("Liam Williams","Pays de Galles","Ospreys",[15]),
+    P("Emiliano Boffelli","Argentine","Edinburgh",[15]),
+    P("Kotaro Matsushima","Japon","Clermont",[15]),
+    L("Serge Blanco","France",[15]),
+    L("Christian Cullen","Nouvelle-Zélande",[15]),
+    L("Percy Montgomery","Afrique du Sud",[15]),
+    L("Stuart Hogg","Écosse",[15]),
+    L("Chris Latham","Australie",[15]),
+  ];
+
+  const GENERATED_PLAYERS = (window.GENERATED_PLAYERS || []).map(
+    ([name, nation, club, positions]) => P(name, nation, club, positions)
+  );
+
+  const BASE_PLAYERS = HAND_CURATED_PLAYERS.concat(GENERATED_PLAYERS);
+
+  const STORAGE_KEY = "rugbyXV_v1";
+  let customPlayers = [];
+  let assignments = {};
+  let includeLegends = false;
+  POSITIONS.forEach(p => assignments[p.num] = null);
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      if(data.customPlayers) customPlayers = data.customPlayers;
+      if(data.assignments) assignments = Object.assign(assignments, data.assignments);
+      if(typeof data.includeLegends === "boolean") includeLegends = data.includeLegends;
+    }catch(e){ /* ignore corrupt storage */ }
+  }
+  function saveState(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({assignments, customPlayers, includeLegends}));
+  }
+
+  function allPlayers(){
+    return BASE_PLAYERS.concat(customPlayers);
+  }
+  function findPlayer(id){
+    return allPlayers().find(p => p.id === id) || null;
+  }
+
+  function usedNations(excludeSlot){
+    const set = new Set();
+    POSITIONS.forEach(pos => {
+      if(pos.num === excludeSlot) return;
+      const pid = assignments[pos.num];
+      if(pid){
+        const pl = findPlayer(pid);
+        if(pl) set.add(pl.nation);
+      }
+    });
+    return set;
+  }
+
+  // ---------- rendering the pitch ----------
+  const forwardsGrid = document.getElementById("forwardsGrid");
+  const backsGrid = document.getElementById("backsGrid");
+
+  function buildSlotCard(pos){
+    const card = document.createElement("div");
+    card.className = "slot-card";
+    card.dataset.slot = pos.num;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "remove-btn";
+    removeBtn.type = "button";
+    removeBtn.textContent = "✕";
+    removeBtn.title = "Retirer ce joueur";
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      assignments[pos.num] = null;
+      saveState();
+      renderAll();
+    });
+
+    const top = document.createElement("div");
+    top.className = "slot-top";
+    const num = document.createElement("div");
+    num.className = "slot-num";
+    num.textContent = pos.num;
+    const label = document.createElement("div");
+    label.className = "slot-label";
+    label.textContent = pos.label;
+    top.appendChild(num);
+    top.appendChild(label);
+
+    const body = document.createElement("div");
+    body.className = "slot-body";
+
+    card.appendChild(removeBtn);
+    card.appendChild(top);
+    card.appendChild(body);
+
+    card.addEventListener("click", () => openPicker(pos.num));
+
+    return card;
+  }
+
+  const slotCards = {};
+  POSITIONS.forEach(pos => {
+    const card = buildSlotCard(pos);
+    slotCards[pos.num] = card;
+    (pos.group === "forwards" ? forwardsGrid : backsGrid).appendChild(card);
+  });
+
+  function renderSlot(pos){
+    const card = slotCards[pos.num];
+    const body = card.querySelector(".slot-body");
+    const pid = assignments[pos.num];
+    if(pid){
+      const pl = findPlayer(pid);
+      if(pl){
+        card.classList.add("filled");
+        body.innerHTML = "";
+        const flag = document.createElement("span");
+        flag.className = "player-flag";
+        flag.textContent = pl.flag;
+        const info = document.createElement("div");
+        const name = document.createElement("div");
+        name.className = "player-name";
+        name.textContent = pl.name;
+        const club = document.createElement("div");
+        club.className = "player-club";
+        club.textContent = pl.club || pl.nation;
+        info.appendChild(name);
+        info.appendChild(club);
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.alignItems = "center";
+        row.style.gap = "6px";
+        row.appendChild(flag);
+        row.appendChild(info);
+        body.appendChild(row);
+        return;
+      }
+    }
+    card.classList.remove("filled");
+    body.textContent = "+ Choisir un joueur";
+  }
+
+  function renderProgress(){
+    const filled = POSITIONS.filter(p => assignments[p.num]).length;
+    document.getElementById("count").textContent = filled;
+    document.getElementById("progressFill").style.width = (filled/15*100) + "%";
+
+    const chipsWrap = document.getElementById("nationChips");
+    chipsWrap.innerHTML = "";
+    const nations = usedNations(null);
+    if(nations.size === 0){
+      const empty = document.createElement("span");
+      empty.className = "chip empty";
+      empty.textContent = "Aucune pour l'instant";
+      chipsWrap.appendChild(empty);
+    }else{
+      Array.from(nations).sort().forEach(n => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = (NATIONS[n]||"🏳️") + " " + n;
+        chipsWrap.appendChild(chip);
+      });
+    }
+    document.getElementById("copyBtn").disabled = filled === 0;
+  }
+
+  function renderAll(){
+    POSITIONS.forEach(renderSlot);
+    renderProgress();
+  }
+
+  // ---------- picker modal ----------
+  const overlay = document.getElementById("pickerOverlay");
+  const pickerTitle = document.getElementById("pickerTitle");
+  const pickerSearch = document.getElementById("pickerSearch");
+  const pickerList = document.getElementById("pickerList");
+  let currentSlot = null;
+
+  function openPicker(slotNum){
+    currentSlot = slotNum;
+    const pos = POSITIONS.find(p => p.num === slotNum);
+    pickerTitle.textContent = "N°" + slotNum + " — " + pos.label;
+    pickerSearch.value = "";
+    overlay.classList.remove("hidden");
+    renderPickerList("");
+    pickerSearch.focus();
+  }
+  function closePicker(){
+    overlay.classList.add("hidden");
+    currentSlot = null;
+  }
+
+  function renderPickerList(query){
+    pickerList.innerHTML = "";
+    const q = query.trim().toLowerCase();
+    const used = usedNations(currentSlot);
+    const currentPid = assignments[currentSlot];
+
+    let candidates = allPlayers().filter(p => p.positions.includes(currentSlot));
+    if(!includeLegends){
+      candidates = candidates.filter(p => !p.legend || p.id === currentPid);
+    }
+    if(q){
+      candidates = candidates.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.nation.toLowerCase().includes(q) ||
+        (p.club && p.club.toLowerCase().includes(q))
+      );
+    }
+    // sort: available first, then alphabetically by nation
+    candidates.sort((a,b) => {
+      const aUsed = used.has(a.nation) && a.id !== currentPid;
+      const bUsed = used.has(b.nation) && b.id !== currentPid;
+      if(aUsed !== bUsed) return aUsed ? 1 : -1;
+      return a.nation.localeCompare(b.nation) || a.name.localeCompare(b.name);
+    });
+
+    if(candidates.length === 0){
+      const empty = document.createElement("div");
+      empty.className = "picker-empty";
+      empty.textContent = "Aucun joueur trouvé pour ce poste.";
+      pickerList.appendChild(empty);
+      return;
+    }
+
+    candidates.forEach(pl => {
+      const isUsed = used.has(pl.nation) && pl.id !== currentPid;
+      const isSelected = pl.id === currentPid;
+
+      const item = document.createElement("div");
+      item.className = "picker-item" + (isUsed ? " disabled" : "") + (isSelected ? " selected" : "");
+
+      const flag = document.createElement("span");
+      flag.className = "picker-flag";
+      flag.textContent = pl.flag;
+
+      const info = document.createElement("div");
+      info.className = "picker-info";
+      const name = document.createElement("div");
+      name.className = "picker-name";
+      name.textContent = pl.name + (isSelected ? " ✓" : "");
+      const meta = document.createElement("div");
+      meta.className = "picker-meta";
+      meta.textContent = pl.nation + (pl.club ? " · " + pl.club : "");
+      info.appendChild(name);
+      info.appendChild(meta);
+
+      item.appendChild(flag);
+      item.appendChild(info);
+
+      if(isUsed){
+        const tag = document.createElement("span");
+        tag.className = "picker-tag";
+        tag.textContent = "Nation prise";
+        item.appendChild(tag);
+      }else if(pl.legend){
+        const tag = document.createElement("span");
+        tag.className = "picker-tag legend";
+        tag.textContent = "⭐ Légende";
+        item.appendChild(tag);
+      }
+
+      item.addEventListener("click", () => {
+        if(isUsed) return;
+        assignments[currentSlot] = pl.id;
+        saveState();
+        renderAll();
+        closePicker();
+      });
+
+      pickerList.appendChild(item);
+    });
+  }
+
+  pickerSearch.addEventListener("input", () => renderPickerList(pickerSearch.value));
+  document.getElementById("pickerClose").addEventListener("click", closePicker);
+  overlay.addEventListener("click", (e) => { if(e.target === overlay) closePicker(); });
+  document.addEventListener("keydown", (e) => { if(e.key === "Escape" && !overlay.classList.contains("hidden")) closePicker(); });
+
+  // ---------- reset / copy ----------
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    if(!confirm("Réinitialiser toute l'équipe ?")) return;
+    POSITIONS.forEach(p => assignments[p.num] = null);
+    saveState();
+    renderAll();
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", () => {
+    const lines = ["Mon XV de rugby (une nation par joueur) :"];
+    POSITIONS.forEach(pos => {
+      const pid = assignments[pos.num];
+      const pl = pid ? findPlayer(pid) : null;
+      lines.push(pos.num + ". " + pos.label + " — " + (pl ? (pl.flag + " " + pl.name + " (" + pl.nation + ")") : "—"));
+    });
+    const text = lines.join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Composition copiée dans le presse-papiers !");
+      }).catch(() => {
+        prompt("Copie manuelle :", text);
+      });
+    }else{
+      prompt("Copie manuelle :", text);
+    }
+  });
+
+  // ---------- custom player form ----------
+  const cNation = document.getElementById("cNation");
+  Object.keys(NATIONS).sort().forEach(n => {
+    const opt = document.createElement("option");
+    opt.value = n;
+    opt.textContent = NATIONS[n] + " " + n;
+    cNation.appendChild(opt);
+  });
+
+  const cPosition = document.getElementById("cPosition");
+  POSITIONS.forEach(pos => {
+    const opt = document.createElement("option");
+    opt.value = pos.num;
+    opt.textContent = pos.num + " — " + pos.label;
+    cPosition.appendChild(opt);
+  });
+
+  document.getElementById("customForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("cName").value.trim();
+    const nation = cNation.value;
+    const posNum = Number(cPosition.value);
+    const club = document.getElementById("cClub").value.trim();
+    if(!name) return;
+
+    const custom = {
+      id: "custom-" + Date.now() + "-" + Math.floor(Math.random()*1000),
+      name, nation, flag: NATIONS[nation] || "🏳️", club,
+      positions:[posNum], custom:true
+    };
+    customPlayers.push(custom);
+    saveState();
+    e.target.reset();
+    alert("Joueur ajouté ! Il apparaît maintenant dans la liste du poste choisi.");
+  });
+
+  // ---------- legend toggle ----------
+  const legendToggle = document.getElementById("legendToggle");
+  legendToggle.addEventListener("change", () => {
+    includeLegends = legendToggle.checked;
+    saveState();
+    if(!overlay.classList.contains("hidden")){
+      renderPickerList(pickerSearch.value);
+    }
+  });
+
+  // ---------- init ----------
+  loadState();
+  legendToggle.checked = includeLegends;
+  renderAll();
+})();
+</script>
+</body>
+</html>
